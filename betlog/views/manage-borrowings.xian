@@ -1,8 +1,50 @@
 {{> head}}
-<body class="bg-gray-50">
+<body class="bg-gray-50 min-h-screen flex flex-col">
 {{> navbar}}
 
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+<div class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+  <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
+    <aside class="w-full shrink-0 lg:w-64">
+      <div class="lt-card overflow-hidden">
+        <div class="border-b border-slate-200 px-4 py-4">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Admin Console</p>
+          <p class="mt-1 text-sm font-semibold text-slate-800">Manage the system</p>
+        </div>
+        <nav class="p-2" aria-label="Admin navigation">
+          <a href="{{adminConsoleUrl}}/admin" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-slate-100 text-slate-500"><i class="fa-solid fa-gauge-high"></i></span>
+            <span>Overview</span>
+          </a>
+          <a href="{{adminConsoleUrl}}/admin/requests" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-slate-100 text-slate-500"><i class="fa-solid fa-clipboard-check"></i></span>
+            <span class="flex-1">Borrow Review</span>
+          </a>
+
+          <div class="my-2 border-t border-slate-100"></div>
+          <p class="px-3 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Portals</p>
+
+          <a href="{{catalogDashboardUrl}}" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-slate-100 text-slate-500"><i class="fa-solid fa-book"></i></span>
+            <span class="flex-1">Catalog Admin</span>
+            <i class="fa-solid fa-arrow-right text-[10px] text-slate-400"></i>
+          </a>
+          <a href="/admin/borrowings" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold bg-indigo-50 text-indigo-700">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-indigo-100 text-indigo-700"><i class="fa-solid fa-book-open-reader"></i></span>
+            <span class="flex-1">Borrowed Books</span>
+          </a>
+          <div class="my-2 border-t border-slate-100"></div>
+          <a href="{{adminConsoleUrl}}/logout" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-rose-50 text-rose-500"><i class="fa-solid fa-right-from-bracket"></i></span>
+            <span class="flex-1">Log out</span>
+          </a>
+        </nav>
+        <div class="border-t border-slate-100 bg-slate-50 px-4 py-3">
+          <p class="text-[11px] text-slate-500">Use the sidebar to switch admin sections.</p>
+        </div>
+      </div>
+    </aside>
+
+    <main class="min-w-0 flex-1 space-y-6">
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
     <div>
       <h1 class="text-2xl font-bold text-gray-900">Borrowing Records</h1>
@@ -117,5 +159,7 @@
       </div>
     {{/if}}
   </section>
+    </main>
+  </div>
 </div>
 {{> footer}}

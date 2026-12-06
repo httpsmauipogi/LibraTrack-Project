@@ -124,8 +124,8 @@ const getCurrentUser = (req) => {
   }
 
   return {
-    id: "GUEST",
-    name: "Guest User",
+    id: "ADMIN",
+    name: "Admin",
     email: "",
     role: "guest"
   };
@@ -263,7 +263,7 @@ export const logout = (req, res) => {
 
 export const dashboardPage = (req, res) => {
   const user = getCurrentUser(req);
-  res.render("userDashboard", { title: "Member Dashboard", user });
+  res.render("userDashboard", { title: "Member Dashboard", user, isAdmin: user.role === "admin" || !req.session?.user });
 };
 
 const portalsFor = (req) => ({
@@ -343,6 +343,10 @@ export const adminPage = async (req, res) => {
         url: `${portals.betlog.base}${portals.betlog.next}`
       }
     ],
+    adminConsoleUrl: `${portals.admin.base}${portals.admin.next}`,
+    borrowPortalUrl: portals.betlog.base,
+    catalogPortalUrl: `${portals.catalog.base}/dashboard`,
+    catalogDashboardUrl: `${portals.catalog.base}/dashboard`,
     stats: {
       books: catalogBooks.length,
       requests: reviewRequests.length,
@@ -405,10 +409,15 @@ const findReviewableRequest = (id) => Borrowing.findOne({
 // Requests awaiting review are listed here and on the main admin console.
 // Approving one turns it into an active borrowing in the shared ledger.
 export const adminRequestsPage = async (req, res) => {
+  const portals = resolvePortals(req);
   res.render("adminRequests", {
     title: "Borrow Requests",
     admin: consoleAdmin(req),
-    requests: await loadReviewRequests()
+    requests: await loadReviewRequests(),
+    adminConsoleUrl: `${portals.admin.base}${portals.admin.next}`,
+    borrowPortalUrl: portals.betlog.base,
+    catalogPortalUrl: `${portals.catalog.base}/dashboard`,
+    catalogDashboardUrl: `${portals.catalog.base}/dashboard`
   });
 };
 

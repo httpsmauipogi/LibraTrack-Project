@@ -2,7 +2,49 @@
 <body data-admin-console-url="{{adminConsoleUrl}}" class="bg-slate-50 font-sans text-slate-800 antialiased min-h-screen flex flex-col">
 {{> navbar}}
 
-<main class="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+<div class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+  <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
+    <aside class="w-full shrink-0 lg:w-64">
+      <div class="lt-card overflow-hidden">
+        <div class="border-b border-slate-200 px-4 py-4">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Admin Console</p>
+          <p class="mt-1 text-sm font-semibold text-slate-800">Manage the system</p>
+        </div>
+        <nav class="p-2" aria-label="Admin navigation">
+          <a href="{{adminConsoleUrl}}/admin" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-slate-100 text-slate-500"><i class="fa-solid fa-gauge-high"></i></span>
+            <span>Overview</span>
+          </a>
+          <a href="{{adminConsoleUrl}}/admin/requests" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-slate-100 text-slate-500"><i class="fa-solid fa-clipboard-check"></i></span>
+            <span class="flex-1">Borrow Review</span>
+          </a>
+
+          <div class="my-2 border-t border-slate-100"></div>
+          <p class="px-3 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Portals</p>
+
+          <a href="/dashboard" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold bg-indigo-50 text-indigo-700">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-indigo-100 text-indigo-700"><i class="fa-solid fa-book"></i></span>
+            <span class="flex-1">Catalog Admin</span>
+          </a>
+          <a href="{{reviewUrl}}" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-slate-100 text-slate-500"><i class="fa-solid fa-book-open-reader"></i></span>
+            <span class="flex-1">Borrowed Books</span>
+            <i class="fa-solid fa-arrow-right text-[10px] text-slate-400"></i>
+          </a>
+          <div class="my-2 border-t border-slate-100"></div>
+          <a href="{{adminConsoleUrl}}/logout" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-rose-50 text-rose-500"><i class="fa-solid fa-right-from-bracket"></i></span>
+            <span class="flex-1">Log out</span>
+          </a>
+        </nav>
+        <div class="border-t border-slate-100 bg-slate-50 px-4 py-3">
+          <p class="text-[11px] text-slate-500">Use the sidebar to switch admin sections.</p>
+        </div>
+      </div>
+    </aside>
+
+    <main class="min-w-0 flex-1 space-y-6">
   <div id="toast-container" class="pointer-events-none fixed left-4 right-4 top-4 z-50 flex flex-col gap-2 sm:left-auto sm:right-5 sm:top-5"></div>
 
   <!-- Page heading -->
@@ -149,7 +191,9 @@
       </div>
     </div>
   </section>
-</main>
+    </main>
+  </div>
+</div>
 
 <!-- MODAL: ADD / EDIT BOOK -->
 <div id="modal-add-book" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-slate-950/70 p-3 backdrop-blur-sm sm:p-6">
@@ -222,13 +266,16 @@
 
   const refreshLibraryViews = async () => {
     try {
-      [books, transactions] = await Promise.all([
+      const [bookData, loanData] = await Promise.all([
         apiRequest('/api/books'),
         apiRequest('/api/loans')
       ]);
+      books = Array.isArray(bookData) ? bookData : [];
+      transactions = Array.isArray(loanData) ? loanData : [];
       renderAdminDashboard();
     } catch (error) {
       showToast(error.message);
+      console.error('Catalog dashboard refresh failed:', error);
     }
   };
 
@@ -245,7 +292,8 @@
       activeNav.classList.remove('text-slate-500');
     }
     document.querySelectorAll('.admin-tab-content').forEach(el => el.classList.add('hidden'));
-    document.getElementById(`admin-tab-${tabKey}`)?.classList.remove('hidden');
+    const activeTab = document.getElementById(`admin-tab-${tabKey}`);
+    if (activeTab) activeTab.classList.remove('hidden');
   }
 
   function renderAdminDashboard() {
@@ -258,18 +306,23 @@
       return sum + Math.max(0, daysLate) * finePerDay;
     }, 0);
 
-    document.getElementById('admin-stat-total-books').textContent = totalCopies;
-    document.getElementById('admin-stat-active-loans').textContent = active.length;
-    document.getElementById('admin-stat-overdue').textContent = overdue.length;
-    document.getElementById('admin-stat-total-fines').textContent = `₱${totalFines.toFixed(2)}`;
+    const setText = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
+    setText('admin-stat-total-books', totalCopies);
+    setText('admin-stat-active-loans', active.length);
+    setText('admin-stat-overdue', overdue.length);
+    setText('admin-stat-total-fines', `₱${totalFines.toFixed(2)}`);
 
     const pendingBadge = document.getElementById('admin-badge-pending');
-    pendingBadge.textContent = pending.length;
-    pendingBadge.classList.toggle('hidden', pending.length === 0);
+    if (pendingBadge) {
+      pendingBadge.textContent = pending.length;
+      pendingBadge.classList.toggle('hidden', pending.length === 0);
+    }
 
     const overdueBadge = document.getElementById('admin-badge-overdue');
-    overdueBadge.textContent = overdue.length;
-    overdueBadge.classList.toggle('hidden', overdue.length === 0);
+    if (overdueBadge) {
+      overdueBadge.textContent = overdue.length;
+      overdueBadge.classList.toggle('hidden', overdue.length === 0);
+    }
 
     renderAdminRecentFeed();
     renderAdminInventoryTable();
@@ -278,6 +331,7 @@
 
   function renderAdminRecentFeed() {
     const feed = document.getElementById('admin-recent-feed');
+    if (!feed) return;
     feed.innerHTML = '';
     const recent = transactions.slice(0, 5);
 
@@ -310,7 +364,9 @@
 
   function renderAdminInventoryTable() {
     const tbody = document.getElementById('admin-inventory-tbody');
-    const searchVal = (document.getElementById('admin-inventory-search').value || '').toLowerCase();
+    const searchInput = document.getElementById('admin-inventory-search');
+    if (!tbody) return;
+    const searchVal = ((searchInput && searchInput.value) || '').toLowerCase();
     tbody.innerHTML = '';
 
     const filtered = books.filter(b =>
@@ -404,7 +460,9 @@
 
   function renderAdminBorrowedTable() {
     const tbody = document.getElementById('admin-borrowed-tbody');
-    const searchVal = (document.getElementById('admin-borrowed-search').value || '').toLowerCase();
+    const searchInput = document.getElementById('admin-borrowed-search');
+    if (!tbody) return;
+    const searchVal = ((searchInput && searchInput.value) || '').toLowerCase();
     tbody.innerHTML = '';
 
     const filtered = transactions.filter(loan => {
@@ -471,15 +529,18 @@
   }
 
   function openModal(id) {
-    document.getElementById(id).classList.remove('hidden');
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('hidden');
   }
 
   function closeModal(id) {
-    document.getElementById(id).classList.add('hidden');
+    const el = document.getElementById(id);
+    if (el) el.classList.add('hidden');
   }
 
   function showToast(message) {
     const container = document.getElementById('toast-container');
+    if (!container) { console.warn(message); return; }
     const toast = document.createElement('div');
     toast.className = 'pointer-events-auto rounded-xl bg-slate-900 text-white text-xs font-bold px-4 py-3 shadow-xl border border-white/10 flex items-center gap-2 transition-all duration-300 opacity-0 translate-y-2';
     toast.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i> ${escapeHtml(message)}`;

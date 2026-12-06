@@ -14,9 +14,6 @@
 
       <!-- Swipeable tab row on phones; inline from laptop widths up -->
       <nav class="custom-scrollbar order-3 -mx-4 flex w-full items-center gap-2 overflow-x-auto whitespace-nowrap px-4 pb-1 sm:px-6 lg:order-none lg:mx-0 lg:w-auto lg:overflow-visible lg:px-0 lg:pb-0" aria-label="Member navigation">
-        {{#if isAdmin}}
-          <a href="/admin" class="inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-amber-100 px-3 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-200 sm:px-4 sm:text-sm">Admin Console</a>
-        {{/if}}
         <button onclick="switchPage('explore')" id="nav-explore" class="inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition sm:px-4 sm:text-sm">
           Explore Books
         </button>
@@ -31,11 +28,10 @@
       </nav>
 
       <div class="hidden items-center gap-2.5 border-l border-slate-200 pl-4 lg:flex">
-        <div class="text-right">
-          <p class="text-xs font-bold text-slate-900" id="patron-name-display">{{ user.name }}</p>
-          <p class="text-[11px] font-semibold text-slate-500" id="patron-id-display">ID: {{ user.id }}</p>
-        </div>
-        <div class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700">MC</div>
+        <a href="/admin" id="patron-name-display" class="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700" title="Back to Admin Console">
+          <i class="fa-solid fa-user-shield"></i>
+          <span>Admin</span>
+        </a>
       </div>
     </div>
   </header>

@@ -73,6 +73,16 @@ All three portals render from one canonical theme in `shared/views/partials/`
 text), the Inter typeface, cards, buttons, and the dark header are identical
 everywhere. To restyle the whole system, edit those three partials once.
 
+The theme is responsive by default: layouts reflow for phones (`xs`/`sm`),
+tablets (`md`), laptops (`lg`) and desktops (`xl`), the navbar collapses into a
+mobile menu below `md`, wide tables scroll inside their cards, and modals stay
+scrollable on short screens. Inputs and buttons keep touch-friendly sizes on
+small screens. Cross-portal links use `CATALOG_URL`, `BETLOG_URL`, and
+`ADMIN_URL`. When those variables are unset, links reuse the hostname you
+opened the app from (so phones/tablets on the LAN reach the right machine)
+while local development and tests keep using `localhost`. Set the variables
+explicitly when the portals run on different hosts or behind HTTPS.
+
 ## Run and test
 
 ```bash

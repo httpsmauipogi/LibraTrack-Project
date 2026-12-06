@@ -42,8 +42,16 @@ const __dirname = dirname(__filename);
 const sharedRoot = path.join(__dirname, "..", "shared");
 registerHelpers(hbs);
 
+const resolvePort = (preferredPort, busyPorts = new Set()) => {
+  let candidate = Number(preferredPort) || 3002;
+  while (busyPorts.has(candidate)) {
+    candidate += 1;
+  }
+  return candidate;
+};
+
 const app = express();
-const PORT = process.env.PORT || 3002;
+const PORT = Number(process.env.PORT) || 3002;
 const sessionSecret = process.env.SESSION_SECRET || (
   process.env.NODE_ENV === "production" ? null : randomBytes(32).toString("hex")
 );
@@ -93,6 +101,7 @@ app.use((req, res, next) => {
   // navbar should only expose the public catalog link.
   res.locals.hideReviewLink = true;
   res.locals.catalogUrl = new URL("/books", portalBase(req, "CATALOG_URL", 3001)).toString();
+  res.locals.catalogDashboardUrl = new URL("/dashboard", portalBase(req, "CATALOG_URL", 3001)).toString();
   res.locals.adminConsoleUrl = portalBase(req, "ADMIN_URL", 3000);
   // Borrowed Books is permanently public, so its page hides auth controls.
   res.locals.hideAuthLinks =
@@ -112,13 +121,28 @@ export default app;
 // Exported so the Electron main process can control startup itself.
 export const startServer = async (port = PORT) => {
   await connectDatabase();
+  const busyPorts = new Set();
 
   return new Promise((resolve, reject) => {
-    const server = app.listen(port, () => {
-      console.log(`🔥 XianFire running at http://localhost:${server.address().port}`);
-      resolve(server);
-    });
-    server.on("error", reject);
+    const tryListen = (candidatePort) => {
+      const server = app.listen(candidatePort, () => {
+        console.log(`🔥 XianFire running at http://localhost:${server.address().port}`);
+        resolve(server);
+      });
+
+      server.on("error", (error) => {
+        if (error.code === "EADDRINUSE") {
+          busyPorts.add(candidatePort);
+          const nextPort = resolvePort(candidatePort + 1, busyPorts);
+          console.warn(`Port ${candidatePort} is busy. Retrying on ${nextPort}.`);
+          server.close(() => tryListen(nextPort));
+          return;
+        }
+        reject(error);
+      });
+    };
+
+    tryListen(port);
   });
 };
 

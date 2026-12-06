@@ -94,6 +94,7 @@ app.use((req, res, next) => {
   res.locals.currentPath = req.path;
   res.locals.reviewUrl = "/admin/requests";
   res.locals.catalogUrl = new URL("/books", portalBase(req, "CATALOG_URL", 3001)).toString();
+  res.locals.catalogDashboardUrl = new URL("/dashboard", portalBase(req, "CATALOG_URL", 3001)).toString();
   res.locals.borrowPortalUrl = portalBase(req, "BETLOG_URL", 3002);
   // Borrow Review never asks for a login, so hide auth controls there too.
   res.locals.hideAuthLinks = req.path === "/admin" || req.path.startsWith("/admin/");

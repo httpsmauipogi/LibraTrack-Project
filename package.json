@@ -5,6 +5,12 @@
   "type": "module",
   "description": "LibraTrack system-wide admin and test tooling",
   "scripts": {
+    "start": "node scripts/start-all.mjs",
+    "dev": "node scripts/start-all.mjs",
+    "xian": "node scripts/start-all.mjs",
+    "start:member": "npm --prefix libratrack start",
+    "start:catalog": "npm --prefix catalog start",
+    "start:betlog": "npm --prefix betlog start",
     "admin:sync": "node scripts/sync-admin.mjs",
     "db:share": "node scripts/migrate-shared-db.mjs",
     "test:all": "npm --prefix libratrack test && npm --prefix catalog test && npm --prefix betlog test"

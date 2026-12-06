@@ -41,7 +41,7 @@ const sharedRoot = path.join(__dirname, "..", "shared");
 registerHelpers(hbs);
 
 export const resolvePort = (preferredPort, busyPorts = new Set()) => {
-  let candidate = Number(preferredPort) || 3000;
+  let candidate = Number(preferredPort) || 3001;
   while (busyPorts.has(candidate)) {
     candidate += 1;
   }
@@ -49,7 +49,7 @@ export const resolvePort = (preferredPort, busyPorts = new Set()) => {
 };
 
 const app = express();
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = Number(process.env.PORT) || 3001;
 
 if (process.env.TRUST_PROXY) {
   const trustProxy = process.env.TRUST_PROXY;
