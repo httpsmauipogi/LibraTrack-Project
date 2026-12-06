@@ -25,6 +25,10 @@
           <i class="fa-solid fa-right-from-bracket"></i>
           <span>Log out</span>
         </a>
+        <a href="/admin" class="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 sm:px-4 sm:text-sm" title="Back to Admin Console">
+          <i class="fa-solid fa-user-shield"></i>
+          <span>Admin</span>
+        </a>
       </nav>
 
       <div class="hidden items-center gap-2.5 border-l border-slate-200 pl-4 lg:flex">
