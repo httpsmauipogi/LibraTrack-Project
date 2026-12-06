@@ -275,6 +275,10 @@ const portalsFor = (req) => ({
     base: portalBase(req, "BETLOG_URL", 3002),
     next: "/admin/borrowings"
   },
+  admin: {
+    base: "",
+    next: "/admin"
+  },
   requests: {
     base: "",
     next: "/admin/requests"
@@ -409,7 +413,7 @@ const findReviewableRequest = (id) => Borrowing.findOne({
 // Requests awaiting review are listed here and on the main admin console.
 // Approving one turns it into an active borrowing in the shared ledger.
 export const adminRequestsPage = async (req, res) => {
-  const portals = resolvePortals(req);
+  const portals = portalsFor(req);
   res.render("adminRequests", {
     title: "Borrow Requests",
     admin: consoleAdmin(req),
