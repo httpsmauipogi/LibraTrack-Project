@@ -26,8 +26,12 @@ import bcrypt from "bcrypt";
 import { randomBytes } from "node:crypto";
 import { Op } from "sequelize";
 import { User, Book, Borrowing, sequelize } from "../models/index.js";
-import { publicAdmin } from "../../shared/public-admin.js";
 import { portalBase } from "../../shared/portal-url.js";
+import {
+  ADMIN_ACCESS_COOKIE,
+  adminAccessCookieOptions,
+  createAdminAccessToken
+} from "../../shared/sso.js";
 import {
   ACTIVE_STATUSES,
   REVIEW_STATUSES,
@@ -36,10 +40,21 @@ import {
   statusLabel,
   statusQueryVariants
 } from "../../shared/borrowing-status.js";
+import { LOAN_PERIOD_DAYS, MAX_BOOKS_PER_USER } from "../../shared/loan-rules.js";
 
 const SALT_ROUNDS = 10;
 const MAX_FAILED_LOGINS = 5;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+// Only these roles can be assigned from the administrator console. The first
+// registered account may become an admin; every later account starts as a user.
+const MANAGED_ROLES = ["user", "staff", "admin"];
+const ROLE_LABELS = { user: "User", staff: "Staff", admin: "Admin" };
+const normalizeRole = (value) => {
+  const role = String(value || "").trim().toLowerCase();
+  if (role === "member" || role === "visitors") return "user";
+  return MANAGED_ROLES.includes(role) ? role : null;
+};
+const roleLabel = (value) => ROLE_LABELS[normalizeRole(value) || ""] || "User";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const dueInDays = (days) => {
@@ -55,14 +70,14 @@ const demoUsers = [
     name: "Library Member One",
     email: "member.one@libra.local",
     passwordHash: bcrypt.hashSync("password123", SALT_ROUNDS),
-    role: "member"
+    role: "user"
   },
   {
     id: "MEM-2026-002",
     name: "Library Member Two",
     email: "member.two@libra.local",
     passwordHash: bcrypt.hashSync("password123", SALT_ROUNDS),
-    role: "member"
+    role: "user"
   }
 ];
 
@@ -137,7 +152,7 @@ const toSessionUser = (user) => ({
   id: user.memberId || user.id,
   name: user.name,
   email: normalizeEmail(user.email),
-  role: user.role || "member"
+  role: normalizeRole(user.role) || "user"
 });
 
 // A fresh session on login/registration prevents session fixation.
@@ -149,6 +164,19 @@ const redirectWithError = (req, res, route, message, status = 302) => {
   req.flash("error_msg", message);
   return res.status(status).redirect(route);
 };
+
+// Admin and Staff sessions also receive a signed cookie that the catalog and
+// borrow portals can verify. Clearing it on every other login prevents an old
+// elevated browser session from leaking into a normal member session.
+const setAdminAccessCookie = (res, email) => {
+  res.cookie(ADMIN_ACCESS_COOKIE, createAdminAccessToken(email), adminAccessCookieOptions());
+};
+
+const clearAdminAccessCookie = (res) => {
+  res.clearCookie(ADMIN_ACCESS_COOKIE, { path: "/" });
+};
+
+const canUseAdminPortals = (role) => role === "admin" || role === "staff";
 
 export const homePage = (req, res) => {
   res.render("home", { title: "LibraTrack Home" });
@@ -204,11 +232,22 @@ export const handleLogin = async (req, res) => {
 
   clearFailedLogins(key);
   await regenerateSession(req);
-  req.session.user = toSessionUser(matchedUser);
-  return res.redirect("/dashboard");
+  const sessionUser = toSessionUser(matchedUser);
+  req.session.user = sessionUser;
+
+  if (canUseAdminPortals(sessionUser.role)) {
+    setAdminAccessCookie(res, sessionUser.email);
+  } else {
+    clearAdminAccessCookie(res);
+  }
+
+  // Admins land on the admin site; everyone else lands on the member site.
+  return res.redirect(sessionUser.role === "admin" ? "/admin" : "/dashboard");
 };
 
 export const handleRegister = async (req, res) => {
+  // `role` is intentionally not read from the request. Registration decides the
+  // role on the server so a visitor cannot choose Admin or Staff for themselves.
   const { firstName, lastName, email, password, confirmPassword } = req.body || {};
   const name = [firstName, lastName].filter(Boolean).join(" ").trim();
   const normalizedEmail = normalizeEmail(email);
@@ -236,19 +275,30 @@ export const handleRegister = async (req, res) => {
       return redirectWithError(req, res, "/register", "That email is already registered.");
     }
 
+    // Seed the system owner manually (or let the very first account be admin).
+    // Every later registration is an ordinary User regardless of form input.
+    const isFirstAccount = (await User.count()) === 0;
     const created = await User.create({
       memberId: `MEM-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
       name,
       email: normalizedEmail,
       password: await bcrypt.hash(passwordText, SALT_ROUNDS),
-      role: "member"
+      role: isFirstAccount ? "admin" : "user"
     });
 
     clearFailedLogins(attemptKey(req, normalizedEmail));
     await regenerateSession(req);
-    req.session.user = toSessionUser(created);
+    const sessionUser = toSessionUser(created);
+    req.session.user = sessionUser;
+
+    if (canUseAdminPortals(sessionUser.role)) {
+      setAdminAccessCookie(res, sessionUser.email);
+    } else {
+      clearAdminAccessCookie(res);
+    }
+
     req.flash("success_msg", "Your account has been created.");
-    return res.redirect("/dashboard");
+    return res.redirect(sessionUser.role === "admin" ? "/admin" : "/dashboard");
   } catch (error) {
     console.error("Registration failed:", error.message);
     return redirectWithError(req, res, "/register", "Registration is temporarily unavailable. Please try again.");
@@ -256,6 +306,7 @@ export const handleRegister = async (req, res) => {
 };
 
 export const logout = (req, res) => {
+  clearAdminAccessCookie(res);
   req.session.destroy(() => {
     res.redirect("/login");
   });
@@ -263,7 +314,13 @@ export const logout = (req, res) => {
 
 export const dashboardPage = (req, res) => {
   const user = getCurrentUser(req);
-  res.render("userDashboard", { title: "Member Dashboard", user, isAdmin: user.role === "admin" || !req.session?.user });
+  res.render("userDashboard", {
+    title: "Member Dashboard",
+    user,
+    isAdmin: normalizeRole(user.role) === "admin",
+    loanPeriodDays: LOAN_PERIOD_DAYS,
+    maxBooksPerUser: MAX_BOOKS_PER_USER
+  });
 };
 
 const portalsFor = (req) => ({
@@ -292,9 +349,8 @@ export const portalLogin = (req, res) => {
   return res.redirect(`${portal.base}${portal.next}`);
 };
 
-// Public admin pages still render a name in their header; fall back to the
-// shared display identity when no member session exists.
-const consoleAdmin = (req) => req.session?.user || publicAdmin();
+// The admin guard has already resolved the signed-in administrator.
+const consoleAdmin = (req) => req.adminUser || req.session.user;
 
 export const adminPage = async (req, res) => {
   const portals = portalsFor(req);
@@ -305,10 +361,15 @@ export const adminPage = async (req, res) => {
       order: [["createdAt", "DESC"]]
     });
     users = records.map((record) => ({
+      id: record.id,
       memberId: record.memberId || `ID-${record.id}`,
       name: record.name,
       email: record.email,
       role: record.role,
+      roleValue: normalizeRole(record.role) || "user",
+      roleLabel: roleLabel(record.role),
+      canEdit: req.session?.user?.role === "admin"
+        && normalizeEmail(record.email) !== normalizeEmail(req.session?.user?.email),
       joined: record.createdAt ? new Date(record.createdAt).toISOString().split("T")[0] : ""
     }));
   } catch (error) {
@@ -329,6 +390,8 @@ export const adminPage = async (req, res) => {
   res.render("admin", {
     title: "Admin Portal",
     admin: consoleAdmin(req),
+    canManageRoles: req.session?.user?.role === "admin",
+    roleOptions: MANAGED_ROLES.map((value) => ({ value, label: ROLE_LABELS[value] })),
     users,
     portals: [
       {
@@ -357,6 +420,51 @@ export const adminPage = async (req, res) => {
       loans: activeLoans
     }
   });
+};
+
+// Only an admin session may change roles. The public console still lists
+// accounts, but the backend rejects role changes from visitors and staff.
+export const updateUserRole = async (req, res) => {
+  const actor = req.session?.user;
+  if (!actor || actor.role !== "admin") {
+    req.flash("error_msg", "Only an administrator can change account roles.");
+    return res.redirect(403, "/admin");
+  }
+
+  const id = Number.parseInt(req.params.id, 10);
+  const role = normalizeRole(req.body?.role);
+  if (!Number.isInteger(id) || !role) {
+    req.flash("error_msg", "Choose a valid user and role.");
+    return res.redirect("/admin");
+  }
+
+  try {
+    const target = await User.findByPk(id);
+    if (!target) {
+      req.flash("error_msg", "Account not found.");
+      return res.redirect("/admin");
+    }
+    if (normalizeEmail(target.email) === normalizeEmail(actor.email)) {
+      req.flash("error_msg", "You cannot change your own role.");
+      return res.redirect("/admin");
+    }
+
+    if (normalizeRole(target.role) === "admin" && role !== "admin") {
+      const adminCount = await User.count({ where: { role: "admin" } });
+      if (adminCount <= 1) {
+        req.flash("error_msg", "At least one administrator account must remain.");
+        return res.redirect("/admin");
+      }
+    }
+
+    target.role = role;
+    await target.save();
+    req.flash("success_msg", `${target.name} is now ${ROLE_LABELS[role]}.`);
+  } catch (error) {
+    console.warn("⚠️ Could not update account role:", error.message);
+    req.flash("error_msg", "Could not update this account's role.");
+  }
+  return res.redirect("/admin");
 };
 
 const serializeAdminRequest = (record) => {
@@ -448,7 +556,7 @@ export const approveAdminRequest = async (req, res) => {
     const transaction = await sequelize.transaction();
     try {
       borrowing.borrowDate = today();
-      borrowing.dueDate = dueInDays(7);
+      borrowing.dueDate = dueInDays(LOAN_PERIOD_DAYS);
       borrowing.status = "active";
       await borrowing.save({ transaction });
       book.availableCopies -= 1;
@@ -552,7 +660,7 @@ const findOrCreateMemberAccount = async (currentUser) => {
     defaults: {
       name: currentUser.name || "Library Member",
       password: bcrypt.hashSync(randomBytes(32).toString("hex"), SALT_ROUNDS),
-      role: "member"
+      role: "user"
     }
   });
   return account;
@@ -572,6 +680,11 @@ const serializeMemberRequest = (record, currentUser) => {
     author: book.author || "",
     shelf: book.shelf || "",
     isbn: book.isbn || "",
+    category: book.category || "",
+    coverImage: book.coverImage || null,
+    publisher: book.publisher || "",
+    publicationYear: book.publicationYear || null,
+    description: book.description || "",
     memberId: currentUser.id,
     memberName: currentUser.name,
     note: row.notes || "",
@@ -595,7 +708,7 @@ export const getMemberRequests = async (req, res) => {
         userId: account.id,
         status: { [Op.in]: statusQueryVariants(["pending", "rejected", "cancelled"]) }
       },
-      include: [{ model: Book, as: "book", attributes: ["title", "author", "shelf", "isbn"] }],
+      include: [{ model: Book, as: "book", attributes: ["title", "author", "shelf", "isbn", "category", "coverImage", "publisher", "publicationYear", "description"] }],
       order: [["createdAt", "DESC"]]
     });
     res.json(records.map((record) => serializeMemberRequest(record, currentUser)));
@@ -631,6 +744,18 @@ export const createMemberRequest = async (req, res) => {
       return res.status(409).json({ error: "You already have an open request for this book." });
     }
 
+    const openCount = await Borrowing.count({
+      where: {
+        userId: account.id,
+        status: { [Op.in]: statusQueryVariants([...REVIEW_STATUSES, ...ACTIVE_STATUSES]) }
+      }
+    });
+    if (openCount >= MAX_BOOKS_PER_USER) {
+      return res.status(409).json({
+        error: `You already have ${MAX_BOOKS_PER_USER} active or pending books. Return one before requesting another.`
+      });
+    }
+
     const borrowing = await Borrowing.create({
       userId: account.id,
       bookId,
@@ -638,7 +763,7 @@ export const createMemberRequest = async (req, res) => {
       notes: note || "Borrow request submitted from member dashboard."
     });
     const record = await Borrowing.findByPk(borrowing.id, {
-      include: [{ model: Book, as: "book", attributes: ["title", "author", "shelf", "isbn"] }]
+      include: [{ model: Book, as: "book", attributes: ["title", "author", "shelf", "isbn", "category", "coverImage", "publisher", "publicationYear", "description"] }]
     });
     res.status(201).json(serializeMemberRequest(record, currentUser));
   } catch (error) {

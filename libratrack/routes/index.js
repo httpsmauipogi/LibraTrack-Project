@@ -38,6 +38,7 @@ import {
   adminRequestsPage,
   approveAdminRequest,
   rejectAdminRequest,
+  updateUserRole,
   getBooks,
   getMemberHolds,
   getMemberLoans,
@@ -47,6 +48,7 @@ import {
   createMemberHold,
   deleteMemberHold
 } from "../controllers/homeController.js";
+import { requireAdmin, requireUser } from "../middleware/auth.js";
 
 const router = express.Router();
 
@@ -56,14 +58,15 @@ router.post("/login", handleLogin);
 router.get("/logout", logout);
 router.get("/register", registerPage);
 router.post("/register", handleRegister);
-router.get("/dashboard", dashboardPage);
-// Borrow Review is permanently public. No admin session is required to view
-// requests or approve/reject them.
-router.get("/admin", adminPage);
-router.get("/admin/requests", adminRequestsPage);
-router.post("/admin/requests/:id/approve", approveAdminRequest);
-router.post("/admin/requests/:id/reject", rejectAdminRequest);
-router.get("/admin/portal/:portal", portalLogin);
+router.get("/dashboard", requireUser, dashboardPage);
+
+// Every administrative destination and action requires an Admin session.
+router.get("/admin", requireAdmin, adminPage);
+router.get("/admin/requests", requireAdmin, adminRequestsPage);
+router.post("/admin/requests/:id/approve", requireAdmin, approveAdminRequest);
+router.post("/admin/requests/:id/reject", requireAdmin, rejectAdminRequest);
+router.post("/admin/users/:id/role", requireAdmin, updateUserRole);
+router.get("/admin/portal/:portal", requireAdmin, portalLogin);
 
 router.get("/api/books", getBooks);
 router.get("/api/member/holds", getMemberHolds);

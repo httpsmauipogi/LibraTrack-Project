@@ -25,17 +25,21 @@
           <i class="fa-solid fa-right-from-bracket"></i>
           <span>Log out</span>
         </a>
-        <a href="/admin" class="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 sm:px-4 sm:text-sm" title="Back to Admin Console">
-          <i class="fa-solid fa-user-shield"></i>
-          <span>Admin</span>
-        </a>
+        {{#if isAdmin}}
+          <a href="/admin" class="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 sm:px-4 sm:text-sm" title="Open Admin Console">
+            <i class="fa-solid fa-user-shield"></i>
+            <span>Admin</span>
+          </a>
+        {{/if}}
       </nav>
 
       <div class="hidden items-center gap-2.5 border-l border-slate-200 pl-4 lg:flex">
-        <a href="/admin" id="patron-name-display" class="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700" title="Back to Admin Console">
-          <i class="fa-solid fa-user-shield"></i>
-          <span>Admin</span>
-        </a>
+        {{#if isAdmin}}
+          <a href="/admin" id="patron-name-display" class="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700" title="Open Admin Console">
+            <i class="fa-solid fa-user-shield"></i>
+            <span>Admin</span>
+          </a>
+        {{/if}}
       </div>
     </div>
   </header>
@@ -118,22 +122,46 @@
     </section>
   </main>
 
-  <!-- Borrow Request Modal -->
+  <!-- Book Details & Borrow Request Modal -->
   <div id="reserve-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/60 p-3 backdrop-blur-xs sm:p-6">
-    <div class="lt-modal-panel max-w-md">
+    <div class="lt-modal-panel max-w-2xl">
       <div class="lt-modal-body">
-        <span id="modal-cat" class="rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-indigo-600">Category</span>
-        <h3 id="modal-title" class="mt-3 text-xl font-extrabold text-slate-900">Book Title</h3>
-        <p id="modal-author" class="text-sm text-slate-500">Author</p>
+        <div class="grid grid-cols-1 gap-5 sm:grid-cols-[150px_1fr]">
+          <div class="mx-auto w-28 shrink-0 sm:mx-0 sm:w-full">
+            <img id="modal-cover" src="/assets/book-placeholder.svg" alt="Book cover" class="aspect-[2/3] w-full rounded-xl border border-slate-200 bg-slate-100 object-cover shadow-sm" />
+          </div>
+          <div class="min-w-0">
+            <span id="modal-cat" class="rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-indigo-600">Category</span>
+            <h3 id="modal-title" class="mt-3 text-xl font-extrabold leading-tight text-slate-900 sm:text-2xl">Book Title</h3>
+            <p id="modal-author" class="text-sm text-slate-500">Author</p>
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+              <span id="modal-status" class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">Available</span>
+              <span id="modal-copies" class="text-xs font-semibold text-slate-500"></span>
+            </div>
+            <p id="modal-return-wrap" class="mt-2 hidden text-xs font-semibold text-amber-700">Expected return: <span id="modal-return-date"></span></p>
+          </div>
+        </div>
 
-        <div class="mt-4 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
+        <div class="mt-5 grid grid-cols-1 gap-x-6 gap-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs sm:grid-cols-2">
           <div class="flex flex-wrap justify-between gap-x-3">
-            <span class="text-slate-500">Call / Shelf Number</span>
-            <span id="modal-shelf" class="font-bold text-slate-900"></span>
+            <span class="text-slate-500">Category / Genre</span>
+            <span id="modal-genre" class="font-bold text-slate-900"></span>
           </div>
           <div class="flex flex-wrap justify-between gap-x-3">
             <span class="text-slate-500">ISBN</span>
             <span id="modal-isbn" class="font-semibold text-slate-700"></span>
+          </div>
+          <div class="flex flex-wrap justify-between gap-x-3">
+            <span class="text-slate-500">Publisher</span>
+            <span id="modal-publisher" class="font-semibold text-slate-700"></span>
+          </div>
+          <div class="flex flex-wrap justify-between gap-x-3">
+            <span class="text-slate-500">Publication Year</span>
+            <span id="modal-year" class="font-semibold text-slate-700"></span>
+          </div>
+          <div class="flex flex-wrap justify-between gap-x-3">
+            <span class="text-slate-500">Call / Shelf Number</span>
+            <span id="modal-shelf" class="font-bold text-slate-900"></span>
           </div>
           <div class="flex flex-wrap justify-between gap-x-3">
             <span class="text-slate-500">Copies Available</span>
@@ -142,15 +170,31 @@
         </div>
 
         <div class="mt-4">
-          <label for="pickup-note" class="mb-1 block text-xs font-semibold text-slate-700">Note for Librarian</label>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Synopsis</h4>
+          <p id="modal-description" class="mt-1 text-sm leading-relaxed text-slate-600"></p>
+        </div>
+
+        <div class="mt-4 rounded-xl border border-indigo-100 bg-indigo-50/70 p-4 text-xs text-indigo-900">
+          <p class="font-bold uppercase tracking-wider text-indigo-700">Borrowing rules</p>
+          <ul class="mt-1.5 list-disc space-y-1 pl-4">
+            <li>Loan period: <strong>{{loanPeriodDays}} days</strong> from approval.</li>
+            <li>Maximum of <strong>{{maxBooksPerUser}} active or pending books</strong> per user.</li>
+            <li>Requests are reviewed by the librarian before pickup.</li>
+          </ul>
+        </div>
+
+        <div class="mt-4">
+          <label for="pickup-note" class="mb-1 block text-xs font-semibold text-slate-700">Note for Librarian (optional)</label>
           <input type="text" id="pickup-note" placeholder="e.g., Needed for a class project" class="lt-input">
         </div>
+
+        <p class="mt-3 text-xs text-slate-500">Review the book details above, then confirm your request.</p>
       </div>
 
       <div class="lt-modal-actions">
         <button onclick="closeModal()" class="lt-btn-ghost w-full sm:w-auto">Cancel</button>
-        <button onclick="submitBorrowRequest()" class="lt-btn w-full sm:w-auto">
-          Submit Borrow Request
+        <button id="modal-submit-button" onclick="submitBorrowRequest(this)" class="lt-btn w-full sm:w-auto">
+          Confirm &amp; Request
         </button>
       </div>
     </div>
@@ -239,6 +283,44 @@
     };
 
     let activeBook = null;
+    const PLACEHOLDER_COVER = '/assets/book-placeholder.svg';
+
+    const setBookCover = (image, coverImage) => {
+      image.onerror = () => {
+        image.onerror = null;
+        image.src = PLACEHOLDER_COVER;
+      };
+      image.src = coverImage || PLACEHOLDER_COVER;
+    };
+
+    const formatDisplayDate = (value) => {
+      if (!value) return '—';
+      const date = new Date(`${String(value).slice(0, 10)}T00:00:00`);
+      return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString(undefined, {
+        year: 'numeric', month: 'short', day: 'numeric'
+      });
+    };
+
+    const availabilityInfo = (book) => {
+      const available = Number(book.available) || 0;
+      const pending = Number(book.pendingRequestCount) || 0;
+      const active = Number(book.activeLoanCount) || 0;
+      const status = book.availabilityStatus
+        || (available > 0 ? 'available' : pending > 0 ? 'reserved' : active > 0 ? 'borrowed' : 'unavailable');
+      const styles = {
+        available: 'bg-emerald-50 text-emerald-700',
+        reserved: 'bg-amber-50 text-amber-700',
+        borrowed: 'bg-rose-50 text-rose-700',
+        unavailable: 'bg-slate-100 text-slate-600'
+      };
+      const labels = {
+        available: 'Available',
+        reserved: 'Reserved',
+        borrowed: 'Borrowed',
+        unavailable: 'Unavailable'
+      };
+      return { status, label: labels[status] || 'Unavailable', className: styles[status] || styles.unavailable };
+    };
 
     // Refresh the book list when the tab is revisited or another tab changes data.
     const refreshCatalog = async () => {
@@ -340,13 +422,35 @@
       activeBook = MemberApiService.getBooks().find(b => b.id === bookId);
       if (!activeBook) return;
 
-      document.getElementById('modal-cat').textContent = activeBook.category;
+      const availability = availabilityInfo(activeBook);
+      setBookCover(document.getElementById('modal-cover'), activeBook.coverImage);
+      document.getElementById('modal-cat').textContent = activeBook.category || 'Uncategorized';
       document.getElementById('modal-title').textContent = activeBook.title;
       document.getElementById('modal-author').textContent = activeBook.author;
-      document.getElementById('modal-shelf').textContent = activeBook.shelf;
-      document.getElementById('modal-isbn').textContent = activeBook.isbn;
+      document.getElementById('modal-genre').textContent = activeBook.category || 'Uncategorized';
+      document.getElementById('modal-shelf').textContent = activeBook.shelf || '—';
+      document.getElementById('modal-isbn').textContent = activeBook.isbn || '—';
+      document.getElementById('modal-publisher').textContent = activeBook.publisher || 'Not specified';
+      document.getElementById('modal-year').textContent = activeBook.publicationYear || 'Not specified';
       document.getElementById('modal-avail').textContent = `${activeBook.available} of ${activeBook.total} copies`;
+      document.getElementById('modal-copies').textContent = `${activeBook.available} of ${activeBook.total} copies available`;
+      document.getElementById('modal-description').textContent = activeBook.description || 'No synopsis has been added for this book yet.';
       document.getElementById('pickup-note').value = '';
+
+      const statusBadge = document.getElementById('modal-status');
+      statusBadge.textContent = availability.label;
+      statusBadge.className = `rounded-full px-2.5 py-1 text-xs font-bold ${availability.className}`;
+
+      const returnWrap = document.getElementById('modal-return-wrap');
+      const hasReturnDate = Boolean(activeBook.nextDueDate) && availability.status !== 'available';
+      returnWrap.classList.toggle('hidden', !hasReturnDate);
+      document.getElementById('modal-return-date').textContent = hasReturnDate
+        ? formatDisplayDate(activeBook.nextDueDate)
+        : '';
+
+      document.getElementById('modal-submit-button').textContent = Number(activeBook.available) > 0
+        ? 'Confirm & Request'
+        : 'Request Waitlist';
 
       const m = document.getElementById('reserve-modal');
       m.classList.remove('hidden');
@@ -359,9 +463,8 @@
       m.classList.remove('flex');
     }
 
-    async function submitBorrowRequest() {
+    async function submitBorrowRequest(button) {
       if (!activeBook) return;
-      const button = event?.target;
       if (button) button.disabled = true;
       try {
         const request = await MemberApiService.createRequest({

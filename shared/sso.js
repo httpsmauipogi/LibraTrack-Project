@@ -24,6 +24,8 @@ const loadSecret = () => {
 
 const secret = loadSecret();
 const TOKEN_TTL_MS = 5 * 60 * 1000;
+export const ADMIN_ACCESS_COOKIE = "libra_admin";
+const ADMIN_ACCESS_TTL_MS = 12 * 60 * 60 * 1000;
 
 const encode = (value) => Buffer.from(value).toString("base64url");
 
@@ -33,12 +35,50 @@ const sign = (payload) => {
   return `${body}.${signature}`;
 };
 
-export const createSsoToken = (email, next = "/") => sign({
+export const createSsoToken = (email, next = "/", ttlMs = TOKEN_TTL_MS) => sign({
   email: String(email).trim().toLowerCase(),
   next,
-  exp: Date.now() + TOKEN_TTL_MS,
+  exp: Date.now() + ttlMs,
   nonce: crypto.randomBytes(8).toString("hex")
 });
+
+// The central member portal signs this cookie after an Admin or Staff login.
+// Catalog and Borrow portal instances verify it against the shared secret and
+// still re-check the account role in the shared database on every request.
+export const createAdminAccessToken = (email) =>
+  createSsoToken(email, "/", ADMIN_ACCESS_TTL_MS);
+
+export const adminAccessCookieOptions = () => ({
+  httpOnly: true,
+  sameSite: "lax",
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+  maxAge: ADMIN_ACCESS_TTL_MS
+});
+
+export const readCookie = (req, name) => {
+  const header = req?.headers?.cookie;
+  if (!header) return null;
+
+  for (const part of header.split(";")) {
+    const separator = part.indexOf("=");
+    if (separator === -1) continue;
+    if (part.slice(0, separator).trim() !== name) continue;
+    try {
+      return decodeURIComponent(part.slice(separator + 1).trim());
+    } catch {
+      return null;
+    }
+  }
+  return null;
+};
+
+export const adminEmailFromCookie = (req) => {
+  const token = readCookie(req, ADMIN_ACCESS_COOKIE);
+  if (!token) return null;
+  const payload = verifySsoToken(token);
+  return payload ? payload.email : null;
+};
 
 export const verifySsoToken = (token) => {
   if (typeof token !== "string" || !token.includes(".")) return null;

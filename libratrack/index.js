@@ -55,6 +55,8 @@ if (!sessionSecret) {
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, "public")));
+app.use("/uploads", express.static(path.join(__dirname, "..", "data", "uploads")));
+app.use("/assets", express.static(path.join(sharedRoot, "public")));
 
 app.use(session({
   secret: sessionSecret,
@@ -96,7 +98,7 @@ app.use((req, res, next) => {
   res.locals.catalogUrl = new URL("/books", portalBase(req, "CATALOG_URL", 3001)).toString();
   res.locals.catalogDashboardUrl = new URL("/dashboard", portalBase(req, "CATALOG_URL", 3001)).toString();
   res.locals.borrowPortalUrl = portalBase(req, "BETLOG_URL", 3002);
-  // Borrow Review never asks for a login, so hide auth controls there too.
+  // Admin pages have their own console chrome and sign-out control.
   res.locals.hideAuthLinks = req.path === "/admin" || req.path.startsWith("/admin/");
   next();
 });

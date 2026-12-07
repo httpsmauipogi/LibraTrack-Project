@@ -27,7 +27,8 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { Sequelize } from "sequelize";
+import { DataTypes, Sequelize } from "sequelize";
+import { ensureSchemaCompatibility } from "../../shared/schema.js";
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sharedDataDir = path.resolve(appRoot, "..", "data");
@@ -101,6 +102,7 @@ export const connectDatabase = async () => {
   // Importing controllers registers every model on this Sequelize instance.
   // One canonical schema is shared by every portal; do not rebuild tables.
   await sequelize.sync();
+  await ensureSchemaCompatibility(sequelize, DataTypes);
   const location = databaseConfig.dialect === "sqlite"
     ? databaseConfig.storage
     : `${databaseConfig.host}:${databaseConfig.port}/${databaseConfig.database}`;

@@ -123,7 +123,13 @@ export const registerUser = async (req, res) => {
       return res.redirect("/register");
     }
 
-    const user = await User.create({ name, email, password: await hashPassword(password) });
+    const isFirstAccount = (await User.count()) === 0;
+    const user = await User.create({
+      name,
+      email,
+      password: await hashPassword(password),
+      role: isFirstAccount ? "admin" : "user"
+    });
     await regenerateSession(req);
     req.session.userId = user.id;
     return res.redirect("/dashboard");

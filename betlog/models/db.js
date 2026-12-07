@@ -1,7 +1,8 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { Sequelize } from "sequelize";
+import { DataTypes, Sequelize } from "sequelize";
+import { ensureSchemaCompatibility } from "../../shared/schema.js";
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sharedDataDir = path.resolve(appRoot, "..", "data");
@@ -68,6 +69,7 @@ export const connectDatabase = async () => {
   // Model files are imported by the controllers, so all tables are registered.
   // One canonical schema is shared by every portal; do not rebuild tables.
   await sequelize.sync();
+  await ensureSchemaCompatibility(sequelize, DataTypes);
 
   const location = isMySql
     ? `${databaseConfig.host}:${databaseConfig.port}/${databaseConfig.database}`

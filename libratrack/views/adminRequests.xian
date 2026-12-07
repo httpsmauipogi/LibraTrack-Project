@@ -12,7 +12,7 @@
       <nav class="flex flex-wrap items-center gap-3 text-sm sm:gap-4">
         <a href="/dashboard" class="min-h-[44px] whitespace-nowrap text-slate-300 hover:text-white sm:min-h-0">Book Dashboard</a>
         <span class="hidden text-slate-400 sm:inline">|</span>
-        <span class="hidden text-slate-300 sm:inline">Public review</span>
+        <span class="hidden text-slate-300 sm:inline">Administrator only</span>
       </nav>
     </div>
   </header>

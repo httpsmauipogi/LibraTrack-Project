@@ -1,8 +1,27 @@
 import { Book, Borrowing, sequelize } from "../models/index.js";
 import { Op } from "sequelize";
+import { LOAN_PERIOD_DAYS, MAX_BOOKS_PER_USER } from "../../shared/loan-rules.js";
+import { uploadedCoverPath } from "../middleware/upload.js";
 
 const OPEN_STATUSES = ["pending", "approved", "active", "borrowed", "overdue"];
 const today = () => new Date().toISOString().slice(0, 10);
+const optionalText = (value) => {
+  if (value === undefined || value === null) return null;
+  const text = String(value).trim();
+  return text || null;
+};
+const optionalYear = (value) => {
+  if (value === undefined || value === null || String(value).trim() === "") return null;
+  const year = Number.parseInt(value, 10);
+  return Number.isInteger(year) && year >= 1 && year <= 9999 ? year : null;
+};
+const coverImageFor = (req, existing = null) => {
+  if (req.file) return uploadedCoverPath(req.file);
+  if (req.body && Object.prototype.hasOwnProperty.call(req.body, "coverImage")) {
+    return optionalText(req.body.coverImage);
+  }
+  return existing;
+};
 
 export const book = {
   index: async (req, res) => {
@@ -38,7 +57,23 @@ export const book = {
           where: { bookId: book.id, userId: req.session.userId, status: OPEN_STATUSES }
         })
       : null;
-    res.render("book", { title: book.title, book, alreadyBorrowed });
+    const activeLoan = await Borrowing.findOne({
+      where: {
+        bookId: book.id,
+        status: { [Op.in]: ["active", "borrowed", "overdue"] },
+        dueDate: { [Op.ne]: null }
+      },
+      order: [["dueDate", "ASC"]],
+      attributes: ["dueDate", "status"]
+    });
+    res.render("book", {
+      title: book.title,
+      book,
+      alreadyBorrowed,
+      nextDueDate: activeLoan ? activeLoan.dueDate : null,
+      loanPeriodDays: LOAN_PERIOD_DAYS,
+      maxBooksPerUser: MAX_BOOKS_PER_USER
+    });
   },
 
   borrow: async (req, res) => {
@@ -60,6 +95,13 @@ export const book = {
     });
     if (existing) {
       req.flash("error_msg", "You already have an active or pending borrowing for this book.");
+      return res.redirect(`/books/${book.id}`);
+    }
+    const openCount = await Borrowing.count({
+      where: { userId: req.session.userId, status: { [Op.in]: OPEN_STATUSES } }
+    });
+    if (openCount >= MAX_BOOKS_PER_USER) {
+      req.flash("error_msg", `You can have at most ${MAX_BOOKS_PER_USER} active or pending books. Return one before requesting another.`);
       return res.redirect(`/books/${book.id}`);
     }
     await Borrowing.create({
@@ -97,6 +139,10 @@ export const book = {
       category: String(req.body.category || req.body.genre || "Uncategorized").trim(),
       shelf: String(req.body.shelf || "UNSHELVED").trim(),
       isbn: String(req.body.isbn || `BET-${Date.now()}-${Math.random().toString(16).slice(2, 7)}`),
+      publisher: optionalText(req.body.publisher),
+      publicationYear: optionalYear(req.body.publicationYear),
+      description: optionalText(req.body.description),
+      coverImage: coverImageFor(req),
       totalCopies,
       availableCopies: totalCopies,
       borrowCount: 0,
@@ -126,6 +172,16 @@ export const book = {
     book.title = String(req.body.title || book.title).trim();
     book.author = String(req.body.author || book.author).trim();
     book.category = String(req.body.category || req.body.genre || book.category || "Uncategorized").trim();
+    book.publisher = Object.prototype.hasOwnProperty.call(req.body, "publisher")
+      ? optionalText(req.body.publisher)
+      : book.publisher;
+    book.publicationYear = Object.prototype.hasOwnProperty.call(req.body, "publicationYear")
+      ? optionalYear(req.body.publicationYear)
+      : book.publicationYear;
+    book.description = Object.prototype.hasOwnProperty.call(req.body, "description")
+      ? optionalText(req.body.description)
+      : book.description;
+    book.coverImage = coverImageFor(req, book.coverImage);
     book.totalCopies = newCopies;
     book.availableCopies = Math.max(0, newCopies - borrowed);
     book.status = book.availableCopies > 0 ? "available" : "unavailable";

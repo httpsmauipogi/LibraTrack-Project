@@ -4,7 +4,9 @@ import { BORROWING_STATUSES, normalizeBorrowingStatus } from "./borrowing-status
 
 export const defineSharedModels = ({ sequelize, DataTypes }) => {
   const common = { timestamps: true, underscored: true };
-  const roles = ["admin", "staff", "member", "visitors"];
+  // "user" is the canonical member role. The legacy "member" and "visitors"
+  // values stay accepted so older databases keep opening before they migrate.
+  const roles = ["admin", "staff", "user", "member", "visitors"];
 
   const User = sequelize.define("User", {
     memberId: { type: DataTypes.STRING, allowNull: true, unique: true },
@@ -15,7 +17,7 @@ export const defineSharedModels = ({ sequelize, DataTypes }) => {
     role: {
       type: DataTypes.STRING(32),
       allowNull: false,
-      defaultValue: "member",
+      defaultValue: "user",
       validate: { isIn: [roles] }
     }
   }, { tableName: "users", ...common });
@@ -26,6 +28,14 @@ export const defineSharedModels = ({ sequelize, DataTypes }) => {
     isbn: { type: DataTypes.STRING, allowNull: false, unique: true },
     category: { type: DataTypes.STRING, allowNull: false },
     shelf: { type: DataTypes.STRING, allowNull: false },
+    publisher: { type: DataTypes.STRING, allowNull: true },
+    publicationYear: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      validate: { min: 1, max: 9999 }
+    },
+    description: { type: DataTypes.TEXT, allowNull: true },
+    coverImage: { type: DataTypes.TEXT, allowNull: true },
     totalCopies: {
       type: DataTypes.INTEGER,
       allowNull: false,

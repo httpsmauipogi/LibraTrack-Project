@@ -62,6 +62,10 @@ if (process.env.TRUST_PROXY) {
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, "public")));
+// Book covers are shared by every portal, and the placeholder SVG lives in the
+// shared theme so member/catalog/borrow pages all use the same fallback.
+app.use("/uploads", express.static(path.join(__dirname, "..", "data", "uploads")));
+app.use("/assets", express.static(path.join(sharedRoot, "public")));
 
 app.engine("xian", async (filePath, options, callback) => {
   try {

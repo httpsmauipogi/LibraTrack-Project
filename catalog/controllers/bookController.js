@@ -1,9 +1,13 @@
 import { Op } from "sequelize";
 import { Book, Borrowing, User, sequelize } from "../models/index.js";
+import { uploadedCoverPath } from "../middleware/upload.js";
 import {
+  ACTIVE_STATUSES,
+  REVIEW_STATUSES,
   isActiveStatus,
   normalizeBorrowingStatus,
-  statusLabel
+  statusLabel,
+  statusQueryVariants
 } from "../../shared/borrowing-status.js";
 
 // Public catalog site: read-only view of the same books Catalog Admin manages.
@@ -39,10 +43,89 @@ export const catalogPage = async (req, res) => {
   }
 };
 
+const optionalText = (value) => {
+  if (value === undefined || value === null) return null;
+  const text = String(value).trim();
+  return text || null;
+};
+
+const optionalYear = (value) => {
+  if (value === undefined || value === null || String(value).trim() === "") return null;
+  const year = Number.parseInt(value, 10);
+  return Number.isInteger(year) && year >= 1 && year <= 9999 ? year : null;
+};
+
+const coverImageFromRequest = (req, existing = null) => {
+  if (req.file) return uploadedCoverPath(req.file);
+  if (req.body && Object.prototype.hasOwnProperty.call(req.body, "coverImage")) {
+    return optionalText(req.body.coverImage);
+  }
+  return existing;
+};
+
+// Attach live circulation information so the member details view can show an
+// availability badge and the expected return date without extra API calls.
+const withAvailability = async (records) => {
+  const plain = records.map((record) => record.get({ plain: true }));
+  const ids = plain.map((book) => book.id).filter(Boolean);
+  if (ids.length === 0) return plain;
+
+  const [activeLoans, pendingRequests] = await Promise.all([
+    Borrowing.findAll({
+      where: {
+        bookId: { [Op.in]: ids },
+        status: { [Op.in]: statusQueryVariants(ACTIVE_STATUSES) }
+      },
+      attributes: ["bookId", "dueDate"],
+      raw: true
+    }),
+    Borrowing.findAll({
+      where: {
+        bookId: { [Op.in]: ids },
+        status: { [Op.in]: statusQueryVariants(REVIEW_STATUSES) }
+      },
+      attributes: ["bookId"],
+      raw: true
+    })
+  ]);
+
+  const dueDates = new Map();
+  for (const loan of activeLoans) {
+    if (!loan.dueDate) continue;
+    const current = dueDates.get(loan.bookId);
+    if (!current || String(loan.dueDate) < String(current)) {
+      dueDates.set(loan.bookId, loan.dueDate);
+    }
+  }
+
+  const pendingCounts = new Map();
+  for (const request of pendingRequests) {
+    pendingCounts.set(request.bookId, (pendingCounts.get(request.bookId) || 0) + 1);
+  }
+
+  return plain.map((book) => {
+    const activeLoanCount = activeLoans.filter((loan) => loan.bookId === book.id).length;
+    const pendingRequestCount = pendingCounts.get(book.id) || 0;
+    const nextDueDate = dueDates.get(book.id) || null;
+    let availabilityStatus = "unavailable";
+    if (Number(book.availableCopies) > 0) availabilityStatus = "available";
+    else if (pendingRequestCount > 0) availabilityStatus = "reserved";
+    else if (activeLoanCount > 0) availabilityStatus = "borrowed";
+
+    return {
+      ...book,
+      activeLoanCount,
+      pendingRequestCount,
+      nextDueDate,
+      availabilityStatus
+    };
+  });
+};
+
 export const listBooks = async (req, res) => {
   try {
     const books = await Book.findAll({ order: [["title", "ASC"]] });
-    res.json(books);
+    res.json(await withAvailability(books));
   } catch (error) {
     console.error("Could not load books:", error);
     res.status(500).json({ error: "Could not load the book catalog." });
@@ -55,6 +138,10 @@ export const createBook = async (req, res) => {
   const isbn = String(req.body.isbn || "").trim();
   const category = String(req.body.category || "").trim();
   const shelf = String(req.body.shelf || "").trim();
+  const publisher = optionalText(req.body.publisher);
+  const publicationYear = optionalYear(req.body.publicationYear);
+  const description = optionalText(req.body.description);
+  const coverImage = coverImageFromRequest(req);
   const quantity = Number.parseInt(req.body.quantity, 10);
   if (!title || !author || !isbn || !category || !shelf || !Number.isInteger(quantity) || quantity < 1) {
     return res.status(400).json({ error: "Complete all book fields and enter at least one copy." });
@@ -63,6 +150,7 @@ export const createBook = async (req, res) => {
   try {
     const book = await Book.create({
       title, author, isbn, category, shelf,
+      publisher, publicationYear, description, coverImage,
       totalCopies: quantity,
       availableCopies: quantity,
       borrowCount: 0,
@@ -98,9 +186,16 @@ export const updateBook = async (req, res) => {
     if (!title || !author || !isbn || !category || !shelf) {
       return res.status(400).json({ error: "Complete all book fields." });
     }
+    const hasPublisher = Object.prototype.hasOwnProperty.call(req.body, "publisher");
+    const hasYear = Object.prototype.hasOwnProperty.call(req.body, "publicationYear");
+    const hasDescription = Object.prototype.hasOwnProperty.call(req.body, "description");
     const availableCopies = quantity - checkedOut;
     book.set({
       title, author, isbn, category, shelf,
+      publisher: hasPublisher ? optionalText(req.body.publisher) : book.publisher,
+      publicationYear: hasYear ? optionalYear(req.body.publicationYear) : book.publicationYear,
+      description: hasDescription ? optionalText(req.body.description) : book.description,
+      coverImage: coverImageFromRequest(req, book.coverImage),
       totalCopies: quantity,
       availableCopies,
       status: availableCopies > 0 ? "available" : "unavailable"
@@ -138,7 +233,7 @@ export const listMyLoans = async (req, res) => {
   try {
     const records = await Borrowing.findAll({
       include: [
-        { model: Book, as: "book", attributes: ["id", "title", "author", "isbn", "category", "shelf"] },
+        { model: Book, as: "book", attributes: ["id", "title", "author", "isbn", "category", "shelf", "coverImage"] },
         { model: User, as: "user", attributes: ["id", "name", "email"] }
       ],
       order: [["createdAt", "DESC"]]

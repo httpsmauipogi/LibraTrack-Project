@@ -33,7 +33,7 @@ try {
   const now = new Date().toISOString();
 
   // There is only one administrator across the whole system.
-  db.prepare("UPDATE users SET role = 'member' WHERE role = 'admin' AND email <> ?")
+  db.prepare("UPDATE users SET role = 'user' WHERE role = 'admin' AND email <> ?")
     .run(email);
 
   const memberIdTaken = db.prepare("SELECT id FROM users WHERE member_id = ? AND email <> ?")

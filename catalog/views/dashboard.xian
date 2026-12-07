@@ -202,7 +202,7 @@
 
 <!-- MODAL: ADD / EDIT BOOK -->
 <div id="modal-add-book" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-slate-950/70 p-3 backdrop-blur-sm sm:p-6">
-  <div class="lt-modal-panel max-w-lg">
+  <div class="lt-modal-panel max-w-2xl">
     <div class="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-4 sm:px-6">
       <h3 id="modal-book-title" class="font-extrabold text-slate-900">Add New Book Record</h3>
       <button onclick="closeModal('modal-add-book')" class="grid h-9 w-9 shrink-0 place-items-center text-slate-400 hover:text-slate-700" aria-label="Close">
@@ -211,9 +211,22 @@
     </div>
     <form id="form-add-book" onsubmit="saveBookRecord(event)" class="lt-modal-body space-y-4">
       <input type="hidden" id="book-edit-id">
-      <div>
-        <label class="lt-label" for="book-title-input">Book Title *</label>
-        <input type="text" id="book-title-input" required class="lt-input">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-[120px_1fr]">
+        <div>
+          <label class="lt-label">Cover Preview</label>
+          <img id="book-cover-preview" src="/assets/book-placeholder.svg" alt="Cover preview" class="aspect-[2/3] w-full rounded-xl border border-slate-200 bg-slate-100 object-cover" />
+        </div>
+        <div class="space-y-4">
+          <div>
+            <label class="lt-label" for="book-cover-input">Upload Cover (optional)</label>
+            <input type="file" id="book-cover-input" accept="image/*" onchange="previewBookCover(this)" class="lt-input cursor-pointer file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-xs file:font-bold file:text-indigo-700" />
+            <p class="mt-1 text-[11px] text-slate-400">JPG, PNG, WEBP, GIF or SVG up to 5 MB. A placeholder is shown when no cover is uploaded.</p>
+          </div>
+          <div>
+            <label class="lt-label" for="book-title-input">Book Title *</label>
+            <input type="text" id="book-title-input" required class="lt-input">
+          </div>
+        </div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
@@ -239,6 +252,20 @@
           <label class="lt-label" for="book-shelf-input">Shelf Location *</label>
           <input type="text" id="book-shelf-input" placeholder="e.g. Rack A-1" required class="lt-input">
         </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="lt-label" for="book-publisher-input">Publisher</label>
+          <input type="text" id="book-publisher-input" placeholder="e.g. Penguin Books" class="lt-input">
+        </div>
+        <div>
+          <label class="lt-label" for="book-year-input">Publication Year</label>
+          <input type="number" id="book-year-input" min="1" max="9999" placeholder="e.g. 2020" class="lt-input">
+        </div>
+      </div>
+      <div>
+        <label class="lt-label" for="book-description-input">Description / Synopsis</label>
+        <textarea id="book-description-input" rows="3" placeholder="Brief summary shown on the book details screen" class="lt-input"></textarea>
       </div>
       <div>
         <label class="lt-label" for="book-quantity-input">Copies *</label>
@@ -414,7 +441,12 @@
       const tr = document.createElement('tr');
       tr.className = 'border-b border-slate-100 hover:bg-slate-50';
       tr.innerHTML = `
-        <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(b.title)} <span class="block text-xs text-slate-400 font-normal">${escapeHtml(b.author)}</span></td>
+        <td class="py-3 px-4 font-bold text-slate-900">
+          <div class="flex items-center gap-3">
+            <img src="${escapeHtml(b.coverImage || '/assets/book-placeholder.svg')}" alt="" class="h-12 w-9 shrink-0 rounded-md border border-slate-200 bg-slate-100 object-cover" onerror="this.onerror=null;this.src='/assets/book-placeholder.svg'">
+            <span>${escapeHtml(b.title)} <span class="block text-xs text-slate-400 font-normal">${escapeHtml(b.author)}</span></span>
+          </div>
+        </td>
         <td class="py-3 px-4 text-xs text-slate-600">${escapeHtml(b.isbn)}</td>
         <td class="py-3 px-4"><span class="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">${escapeHtml(b.category)}</span></td>
         <td class="py-3 px-4 text-center text-xs font-semibold text-slate-600">${escapeHtml(b.shelf)}</td>
@@ -436,9 +468,35 @@
     document.getElementById('book-author-input').value = '';
     document.getElementById('book-isbn-input').value = '';
     document.getElementById('book-shelf-input').value = '';
+    document.getElementById('book-publisher-input').value = '';
+    document.getElementById('book-year-input').value = '';
+    document.getElementById('book-description-input').value = '';
+    document.getElementById('book-cover-input').value = '';
     document.getElementById('book-quantity-input').value = '4';
+    setBookCoverPreview('/assets/book-placeholder.svg');
     document.getElementById('modal-book-title').textContent = 'Add New Book Record';
     openModal('modal-add-book');
+  }
+
+  function setBookCoverPreview(src) {
+    const preview = document.getElementById('book-cover-preview');
+    if (!preview) return;
+    preview.onerror = () => {
+      preview.onerror = null;
+      preview.src = '/assets/book-placeholder.svg';
+    };
+    preview.src = src || '/assets/book-placeholder.svg';
+  }
+
+  function previewBookCover(input) {
+    const file = input.files && input.files[0];
+    if (!file) {
+      setBookCoverPreview('/assets/book-placeholder.svg');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setBookCoverPreview(reader.result);
+    reader.readAsDataURL(file);
   }
 
   function editAdminBook(id) {
@@ -451,7 +509,12 @@
     document.getElementById('book-isbn-input').value = book.isbn;
     document.getElementById('book-category-input').value = book.category;
     document.getElementById('book-shelf-input').value = book.shelf;
+    document.getElementById('book-publisher-input').value = book.publisher || '';
+    document.getElementById('book-year-input').value = book.publicationYear || '';
+    document.getElementById('book-description-input').value = book.description || '';
     document.getElementById('book-quantity-input').value = book.totalCopies;
+    document.getElementById('book-cover-input').value = '';
+    setBookCoverPreview(book.coverImage || '/assets/book-placeholder.svg');
     openModal('modal-add-book');
   }
 
@@ -468,21 +531,29 @@
   async function saveBookRecord(event) {
     event.preventDefault();
     const editId = document.getElementById('book-edit-id').value;
-    const payload = {
-      title: document.getElementById('book-title-input').value.trim(),
-      author: document.getElementById('book-author-input').value.trim(),
-      isbn: document.getElementById('book-isbn-input').value.trim(),
-      category: document.getElementById('book-category-input').value,
-      shelf: document.getElementById('book-shelf-input').value.trim(),
-      quantity: document.getElementById('book-quantity-input').value
-    };
+    const formData = new FormData();
+    formData.append('title', document.getElementById('book-title-input').value.trim());
+    formData.append('author', document.getElementById('book-author-input').value.trim());
+    formData.append('isbn', document.getElementById('book-isbn-input').value.trim());
+    formData.append('category', document.getElementById('book-category-input').value);
+    formData.append('shelf', document.getElementById('book-shelf-input').value.trim());
+    formData.append('publisher', document.getElementById('book-publisher-input').value.trim());
+    formData.append('publicationYear', document.getElementById('book-year-input').value.trim());
+    formData.append('description', document.getElementById('book-description-input').value.trim());
+    formData.append('quantity', document.getElementById('book-quantity-input').value);
+    const coverInput = document.getElementById('book-cover-input');
+    if (coverInput.files && coverInput.files[0]) {
+      formData.append('coverImage', coverInput.files[0]);
+    }
 
     try {
-      await apiRequest(editId ? `/api/books/${editId}` : '/api/books', {
+      const response = await fetch(editId ? `/api/books/${editId}` : '/api/books', {
         method: editId ? 'PUT' : 'POST',
-        body: JSON.stringify(payload)
+        body: formData
       });
-      showToast(editId ? 'Book updated' : `Added "${payload.title}" to inventory`);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'The book could not be saved.');
+      showToast(editId ? 'Book updated' : `Added "${data.title}" to inventory`);
       closeModal('modal-add-book');
       await refreshLibraryViews();
     } catch (error) {

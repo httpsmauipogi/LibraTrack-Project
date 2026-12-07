@@ -5,6 +5,7 @@ import {
   normalizeBorrowingStatus,
   statusLabel
 } from "../../shared/borrowing-status.js";
+import { LOAN_PERIOD_DAYS } from "../../shared/loan-rules.js";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const dueInDays = (days) => {
@@ -118,7 +119,7 @@ export const borrowing = {
     const transaction = await sequelize.transaction();
     try {
       borrowing.borrowDate = today();
-      borrowing.dueDate = dueInDays(7);
+      borrowing.dueDate = dueInDays(LOAN_PERIOD_DAYS);
       borrowing.status = "active";
       await borrowing.save({ transaction });
       book.availableCopies -= 1;

@@ -3,7 +3,8 @@ import { homePage } from "../controllers/homeController.js";
 import { book } from "../controllers/book.js";
 import { borrowing } from "../controllers/borrowing.js";
 import { loginPage, registerPage, forgotPasswordPage, dashboardPage, loginUser, registerUser, logoutUser, ssoLogin } from "../controllers/authController.js";
-import { requireAuth, requireRole, attachUser } from "../middleware/auth.js";
+import { requireAuth, requireRole, requireAdmin, attachUser } from "../middleware/auth.js";
+import { uploadCoverImage } from "../middleware/upload.js";
 const router = express.Router();
 
 router.use(attachUser);
@@ -38,9 +39,9 @@ router.post("/admin/borrowings/:id/reject", borrowing.reject);
 // Admin: book management
 router.get("/admin/books", requireAuth, requireRole("admin", "staff"), book.manage);
 router.get("/admin/books/create", requireAuth, requireRole("admin", "staff"), book.createForm);
-router.post("/admin/books", requireAuth, requireRole("admin", "staff"), book.create);
+router.post("/admin/books", requireAuth, requireRole("admin", "staff"), uploadCoverImage, book.create);
 router.get("/admin/books/:id/edit", requireAuth, requireRole("admin", "staff"), book.editForm);
-router.post("/admin/books/:id", requireAuth, requireRole("admin", "staff"), book.update);
+router.post("/admin/books/:id", requireAuth, requireRole("admin", "staff"), uploadCoverImage, book.update);
 router.post("/admin/books/:id/delete", requireAuth, requireRole("admin", "staff"), book.remove);
 router.post("/admin/books/:id/toggle", requireAuth, requireRole("admin", "staff"), book.toggle);
 

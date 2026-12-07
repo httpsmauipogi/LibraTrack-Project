@@ -31,14 +31,15 @@ router.get("/", homePage);
 
 import { dashboardPage } from "../controllers/adminController.js";
 import { catalogPage, listBooks, createBook, updateBook, deleteBook, listMyLoans, returnLoan } from "../controllers/bookController.js";
+import { uploadCoverImage } from "../middleware/upload.js";
 
 // Catalog Admin is permanently public. There are no login, SSO, or logout
 // routes to gate the dashboard or its APIs.
 router.get("/dashboard", dashboardPage);
 router.get("/books", catalogPage);
 router.get("/api/books", listBooks);
-router.post("/api/books", createBook);
-router.put("/api/books/:id", updateBook);
+router.post("/api/books", uploadCoverImage, createBook);
+router.put("/api/books/:id", uploadCoverImage, updateBook);
 router.delete("/api/books/:id", deleteBook);
 router.get("/api/loans", listMyLoans);
 router.post("/api/loans/:id/return", returnLoan);

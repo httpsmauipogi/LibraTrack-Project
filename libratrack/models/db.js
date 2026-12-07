@@ -26,7 +26,8 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { Sequelize } from "sequelize";
+import { DataTypes, Sequelize } from "sequelize";
+import { ensureSchemaCompatibility } from "../../shared/schema.js";
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sharedDataDir = path.resolve(appRoot, "..", "data");
@@ -113,7 +114,7 @@ const migrateLegacySqliteUsers = async () => {
         email VARCHAR(255) NOT NULL UNIQUE,
         password VARCHAR(255) NOT NULL,
         library_card VARCHAR(255),
-        role VARCHAR(32) NOT NULL DEFAULT 'member',
+        role VARCHAR(32) NOT NULL DEFAULT 'user',
         created_at DATETIME NOT NULL,
         updated_at DATETIME NOT NULL
       )
@@ -141,6 +142,7 @@ export const connectDatabase = async () => {
   // is safe with SQLite foreign keys; `alter` rebuilds parent tables and fails
   // when borrowings reference users/books.
   await sequelize.sync();
+  await ensureSchemaCompatibility(sequelize, DataTypes);
 
   const location = isMySql
     ? `${databaseConfig.host}:${databaseConfig.port}/${databaseConfig.database}`

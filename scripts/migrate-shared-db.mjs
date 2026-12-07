@@ -18,7 +18,7 @@ db.exec(`
     email VARCHAR(255) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
     library_card VARCHAR(255),
-    role VARCHAR(32) NOT NULL DEFAULT 'member',
+    role VARCHAR(32) NOT NULL DEFAULT 'user',
     created_at DATETIME NOT NULL,
     updated_at DATETIME NOT NULL
   );
@@ -29,6 +29,10 @@ db.exec(`
     isbn VARCHAR(255) NOT NULL UNIQUE,
     category VARCHAR(255) NOT NULL,
     shelf VARCHAR(255) NOT NULL,
+    publisher VARCHAR(255),
+    publication_year INTEGER,
+    description TEXT,
+    cover_image TEXT,
     total_copies INTEGER NOT NULL DEFAULT 1,
     available_copies INTEGER NOT NULL DEFAULT 1,
     borrow_count INTEGER NOT NULL DEFAULT 0,
@@ -51,6 +55,24 @@ db.exec(`
 `);
 
 const quote = (identifier) => `"${String(identifier).replace(/"/g, '""')}"`;
+
+// Add the newer book columns to databases created by earlier releases.
+const sharedBookColumns = () =>
+  db.prepare("PRAGMA table_info(books)").all().map((column) => column.name);
+for (const [column, definition] of [
+  ["publisher", "VARCHAR(255)"],
+  ["publication_year", "INTEGER"],
+  ["description", "TEXT"],
+  ["cover_image", "TEXT"]
+]) {
+  if (!sharedBookColumns().includes(column)) {
+    db.exec(`ALTER TABLE books ADD COLUMN ${quote(column)} ${definition}`);
+  }
+}
+
+// Fold legacy patron roles into the canonical "user" role.
+db.exec("UPDATE users SET role = 'user' WHERE LOWER(role) IN ('member', 'visitors')");
+
 const now = new Date().toISOString();
 const normalizeEmail = (value) => String(value || "").trim().toLowerCase();
 const toDate = (value) => {
@@ -82,10 +104,13 @@ const readRows = (source, table) => {
   return source.db.prepare(`SELECT * FROM ${quote(table)}`).all();
 };
 
-const rolePriority = { visitors: 0, member: 1, staff: 2, admin: 3 };
+const rolePriority = { visitors: 0, member: 0, user: 0, staff: 2, admin: 3 };
 const pickRole = (...values) => {
-  const roles = values.filter(Boolean).map((role) => String(role));
-  return roles.sort((a, b) => (rolePriority[b] ?? 0) - (rolePriority[a] ?? 0))[0] || "member";
+  const roles = values
+    .filter(Boolean)
+    .map((role) => String(role).trim().toLowerCase())
+    .map((role) => (role === "member" || role === "visitors" ? "user" : role));
+  return roles.sort((a, b) => (rolePriority[b] ?? 0) - (rolePriority[a] ?? 0))[0] || "user";
 };
 
 // Users: merge the three old databases by email. The admin account wins.
@@ -163,13 +188,17 @@ for (const sourcePath of [
 
     db.prepare(`
       INSERT INTO books
-        (id, title, author, isbn, category, shelf, total_copies, available_copies,
-         borrow_count, status, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (id, title, author, isbn, category, shelf, publisher, publication_year,
+         description, cover_image, total_copies, available_copies, borrow_count,
+         status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id, valueOf(row, "title") || "Untitled", valueOf(row, "author") || "Unknown",
       isbn, valueOf(row, "category", "genre") || "Uncategorized",
-      valueOf(row, "shelf") || "UNSHELVED", totalCopies, availableCopies,
+      valueOf(row, "shelf") || "UNSHELVED",
+      valueOf(row, "publisher"), valueOf(row, "publicationYear", "publication_year"),
+      valueOf(row, "description"), valueOf(row, "coverImage", "cover_image"),
+      totalCopies, availableCopies,
       Number(valueOf(row, "borrowCount") || 0),
       valueOf(row, "status") || (availableCopies > 0 ? "available" : "unavailable"),
       createdAt, updatedAt

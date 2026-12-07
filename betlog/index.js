@@ -63,6 +63,8 @@ if (!sessionSecret) {
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, "public")));
+app.use("/uploads", express.static(path.join(__dirname, "..", "data", "uploads")));
+app.use("/assets", express.static(path.join(sharedRoot, "public")));
 
 app.use(session({
   secret: sessionSecret,

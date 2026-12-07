@@ -16,7 +16,7 @@
       {{/if}}
       <a href="{{#if catalogUrl}}{{catalogUrl}}{{else}}/books{{/if}}" class="whitespace-nowrap transition-colors hover:text-white {{#if (eq currentPath '/books')}}text-white{{/if}}">Catalog</a>
       {{#if (or currentUser user)}}
-        {{#if (or isAdmin (eq user.role "admin") (eq user.role "staff") (eq currentUser.role "admin") (eq currentUser.role "staff"))}}
+        {{#if (or isAdmin (eq user.role "admin") (eq currentUser.role "admin"))}}
           {{#unless hideReviewLink}}
             <a href="{{#if reviewUrl}}{{reviewUrl}}{{else}}/admin/borrowings{{/if}}" class="whitespace-nowrap transition-colors hover:text-white">Review Requests</a>
           {{/unless}}
@@ -58,7 +58,7 @@
       {{/if}}
       <a href="{{#if catalogUrl}}{{catalogUrl}}{{else}}/books{{/if}}" class="rounded-lg px-3 py-2.5 transition-colors hover:bg-white/10 hover:text-white {{#if (eq currentPath '/books')}}bg-white/10 text-white{{/if}}">Catalog</a>
       {{#if (or currentUser user)}}
-        {{#if (or isAdmin (eq user.role "admin") (eq user.role "staff") (eq currentUser.role "admin") (eq currentUser.role "staff"))}}
+        {{#if (or isAdmin (eq user.role "admin") (eq currentUser.role "admin"))}}
           {{#unless hideReviewLink}}
             <a href="{{#if reviewUrl}}{{reviewUrl}}{{else}}/admin/borrowings{{/if}}" class="rounded-lg px-3 py-2.5 transition-colors hover:bg-white/10 hover:text-white">Review Requests</a>
           {{/unless}}
